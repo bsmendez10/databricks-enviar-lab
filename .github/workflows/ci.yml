@@ -40,3 +40,6 @@ jobs:
 
       - name: Run unit and offline bundle configuration tests
         run: python -m pytest -q
+
+  terraform:
+    uses: ./.github/workflows/terraform-validation.yml

@@ -2,7 +2,7 @@
 
 ## Credential-free validation
 
-`Terraform validation` runs on GitHub-hosted Ubuntu 24.04 for pull requests into `develop` or `main`, or by manual dispatch. It pins Terraform 1.17.1 and uses the provider lock file in read-only mode with AzureRM 4.56.0 and Databricks 1.145.0. It checks formatting, initializes without a backend, validates both provider schemas, and runs the existing mocked DEV plan test. The job grants repository contents read access and has no OIDC token permission or cloud authentication. Provider downloads require outbound network access.
+`Terraform validation` runs on GitHub-hosted Ubuntu 24.04 as a reusable job called by `CI` for pull requests into `develop` or `main`. It pins Terraform 1.17.1 and uses the provider lock file in read-only mode with AzureRM 4.56.0 and Databricks 1.145.0. It checks formatting, initializes without a backend, validates both provider schemas, and runs the mocked DEV plan test. The job grants repository contents read access and has no OIDC token permission or cloud authentication. Provider downloads require outbound network access.
 
 ## Activation prerequisites for authenticated DEV planning
 
