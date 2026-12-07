@@ -16,9 +16,9 @@ The [DEV plan workflow](../../../.github/workflows/terraform-dev-plan.yml) is pi
 
 Both policies use issuer `https://token.actions.githubusercontent.com` and an exact `sub` for the approved repository and `dev` environment. Check whether this repository uses immutable IDs or a customized subject before registering it. Azure uses audience `api://AzureADTokenExchange` with the AzureRM provider and backend's native OIDC support. Databricks uses its account ID as the audience for `github-oidc`, plus the DEV plan principal's application ID and workspace host from the reviewed DEV input. Keep the two trust policies separate and use no wildcard subjects, PATs, or client secrets. Verify claims without printing a JWT. [Azure OIDC prerequisites](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect) · [Databricks GitHub federation](https://learn.microsoft.com/en-us/azure/databricks/dev-tools/auth/provider-github)
 
-Configure these non-secret GitHub variables after approval. Use a repository variable for the enable flag and environment variables scoped to `dev` for the identifiers.
+Use a repository variable for the enable flag. Store the operational identifiers as GitHub environment secrets scoped to `dev` so they are masked in the public Actions logs. These settings contain identifiers used for OIDC configuration. They contain no client secret or token.
 
-| GitHub variable | Purpose |
+| GitHub configuration | Purpose |
 | --- | --- |
 | `ENABLE_TERRAFORM_DEV_PLAN` | Explicit enable flag. Leave unset until activation is approved. |
 | `AZURE_DEV_PLAN_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Azure planning identity, tenant, and subscription. |
@@ -28,6 +28,14 @@ Configure these non-secret GitHub variables after approval. Use a repository var
 ## Remote state and plan handling
 
 The [backend template](dev-backend.tf.example) uses native Entra OIDC and fixes the container to `tfstate-enviar-dev` and the blob key to `dev/terraform.tfstate`. Before activation, approve and bootstrap the state container separately, verify secure transport, encryption, versioning, soft delete, and recovery, and document the expected initial state. Never fall back to local state in the authenticated workflow. Use native blob lease locking with a bounded timeout and serialize DEV runs. Keep TEST and PROD state in separately authorized containers with their own keys and identities.
+
+For this lab, the private DEV container uses the existing public storage endpoint. The DEV planner uses the container-scoped Entra role and the backend's `use_azuread_auth = true` and `use_oidc = true` settings. Do not supply `ARM_ACCESS_KEY` or `ARM_SAS_TOKEN`. The lab accepts that Shared Key remains enabled at the account level, so authorized account-key holders can still access the container outside Terraform's Entra path. Anonymous access stays disabled.
+
+Sign in with a Databricks account administrator before managing the DEV service principal's federation policy. Use the Databricks account ID from the existing local profile, rather than the workspace, metastore, or Azure tenant ID.
+
+```powershell
+databricks auth login --host https://accounts.azuredatabricks.net --account-id $DatabricksAccountId --profile ENVIAR-ACCOUNT --skip-workspace
+```
 
 Verify that an approved GitHub-hosted runner can reach the Azure Blob endpoint, ARM, and the Databricks workspace within existing network policies. OIDC authenticates the job and does not provide network connectivity. If required private endpoints are unreachable, leave the job disabled until a supported runner networking setup is approved. [AzureRM backend authentication and locking](https://developer.hashicorp.com/terraform/language/backend/azurerm)
 
