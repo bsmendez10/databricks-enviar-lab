@@ -4,6 +4,8 @@
 
 `Terraform validation` runs on GitHub-hosted Ubuntu 24.04 as a reusable job called by `CI` for pull requests into `develop` or `main`. It pins Terraform 1.17.1 and uses the provider lock file in read-only mode with AzureRM 4.56.0 and Databricks 1.145.0. It checks formatting, initializes without a backend, validates both provider schemas, and runs the mocked DEV plan test. The job grants repository contents read access and has no OIDC token permission or cloud authentication. Provider downloads require outbound network access.
 
+The initial rollout also triggers this job on pushes to `feature/terraform-infrastructure` so the validation can be exercised before the PR is merged.
+
 ## Activation prerequisites for authenticated DEV planning
 
 The [DEV plan workflow](terraform-dev-plan.yml.example) is an inactive template. After separate approval, review and pin the actions to vetted commit SHAs, then place the workflow under `.github/workflows/` on the reviewed default branch. It allows manual dispatch from `main` only, requires the repository variable `ENABLE_TERRAFORM_DEV_PLAN=true`, uses the `terraform-dev-plan` GitHub environment, and has no environment or path override input. Restrict that GitHub environment to the approved `main` ref and require independent approval where supported. Verify actual environment and approval enforcement before enabling trust. The workflow's branch conditional is an operational check. Given the laboratory's branch-protection limitation, keep federation disabled if controls cannot independently restrict which reviewed workflow receives credentials.

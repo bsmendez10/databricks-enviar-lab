@@ -3,6 +3,8 @@ name: Terraform validation
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: [feature/terraform-infrastructure]
 
 permissions:
   contents: read
