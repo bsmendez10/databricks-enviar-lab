@@ -56,6 +56,7 @@ jobs:
         env:
           ARM_USE_OIDC: 'true'
           ARM_USE_CLI: 'false'
+          ARM_STORAGE_USE_AZUREAD: 'true'
           ARM_CLIENT_ID: ${{ secrets.AZURE_DEV_PLAN_CLIENT_ID }}
           ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
@@ -72,7 +73,7 @@ jobs:
           : "${DEV_STATE_ACCOUNT:?Missing DEV state storage account}"
           umask 077
           scratch="$(mktemp -d "${RUNNER_TEMP}/terraform-dev.XXXXXX")"
-          trap 'rm -f -- "$scratch/init.log" "$scratch/plan.log" "$scratch/show.log" "$scratch/dev.tfplan"; rmdir -- "$scratch"' EXIT
+          trap 'rm -f -- "$scratch/init.log" "$scratch/state.log" "$scratch/plan.log" "$scratch/show.log" "$scratch/dev.tfplan"; rmdir -- "$scratch"' EXIT
           cp github-actions/dev-backend.tf.example backend.dev.tf
 
           report_codes() {
@@ -87,6 +88,14 @@ jobs:
             report_codes "$scratch/init.log"
             exit 1
           fi
+          echo 'Entra-authenticated backend initialization passed.'
+
+          if ! terraform state pull > /dev/null 2>"$scratch/state.log"; then
+            echo "::error::The DEV identity could not read remote state."
+            report_codes "$scratch/state.log"
+            exit 1
+          fi
+          echo 'DEV remote state read passed.'
 
           plan_exit=0
           terraform plan -input=false -lock-timeout=2m -detailed-exitcode \
@@ -94,6 +103,13 @@ jobs:
             >"$scratch/plan.log" 2>&1 || plan_exit=$?
           if [[ "$plan_exit" != 0 && "$plan_exit" != 2 ]]; then
             echo "::error::DEV Terraform plan failed. Raw diagnostics were withheld."
+            if grep -qiE 'acquir(e|ing).*(state lock|lease)|Error locking state' "$scratch/plan.log"; then
+              echo 'Failure stage: acquire state lock.'
+            elif grep -qiE 'releas(e|ing).*(state lock|lease)|Error unlocking state' "$scratch/plan.log"; then
+              echo 'Failure stage: release state lock.'
+            elif grep -qiE 'data\.azurerm_|data\.databricks_' "$scratch/plan.log"; then
+              echo 'Failure stage: provider data source.'
+            fi
             report_codes "$scratch/plan.log"
             exit 1
           fi
