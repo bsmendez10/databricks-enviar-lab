@@ -1,0 +1,60 @@
+# Credentials and secrets
+credentials/
+secrets/
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.tfvars
+*.tfvars.json
+*.tfplan
+plan.out
+
+# Local environment files and virtual environments
+.env
+.env.*
+.envrc
+# Track only a placeholder-only environment template.
+!.env.example
+.venv/
+venv/
+
+# Databricks local configuration and build output
+.databrickscfg
+.databrickscfg.*
+.databricks/
+
+# Terraform state and local working data
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Python coverage reports and build artifacts
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Temporary and editor files
+tmp/
+temp/
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
