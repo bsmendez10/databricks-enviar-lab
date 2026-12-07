@@ -45,6 +45,14 @@ On the planning workstation, formatting and initialization with the lock file in
 - Keep plans, state, local inputs, and provider work directories out of Git. Treat plans and state as sensitive even without explicit secrets. Share only a reviewed summary. Check in the provider lock file and reviewed configuration examples.
 - Use separate provisioning and deployment identity federation when later approved. Pull-request CI stays credential-free, and production federation waits for enforceable release controls.
 
+## Interactive Linux DEV planning
+
+Use an approved Linux execution environment with Terraform 1.17.1, Azure CLI, and Databricks CLI. Sign in interactively to the Dappzi tenant and the reviewed Databricks workspace. Confirm the active Azure subscription and Unity Catalog metastore before initializing. Use the Azure CLI session for AzureRM and the Databricks CLI OAuth profile for Databricks. Keep GitHub OIDC disabled.
+
+For the remote-state plan, use a fresh working directory for DEV with an AzureRM backend configured for Entra ID and Azure CLI authentication (`use_azuread_auth = true`, `use_cli = true`, `use_oidc = false`). Initialize it against the approved state account, the dedicated `tfstate-enviar-dev` container, and the `dev/terraform.tfstate` blob key. Verify the state location and expected initial state before planning. Provisioning a missing backend requires separate approval. Do not reuse the DEV working directory or state key for TEST or PROD.
+
+Run formatting, validation, and the mocked DEV test with the pinned providers, then generate a saved plan using only `environments/dev.tfvars.example`. Keep the plan and output in the approved environment. Review the proposed resource actions, subscription, metastore, and permission scopes against the DEV proposal. Stop for explicit apply approval. TEST and PROD provisioning and bundle deployment follow their respective reviews and approvals.
+
 ## Discovery and cost review
 
 ARM inventory listed the existing workspace, storage account, Access Connector, and ADF factory in East US. Databricks confirmed the metastore assignment and the current Bronze, Silver, and Gold external locations. Those locations already cover their existing containers, so the design uses new container roots instead of nesting external locations. The restored ARM session confirmed `Standard_LRS`, HNS enabled, public networking enabled with a default allow rule, and anonymous blob access disabled. Only the existing `bronze`, `silver`, and `gold` containers were listed. The existing connector uses a system-assigned identity. Review container-level RBAC and ACLs, private connectivity requirements, Databricks serverless connectivity to the proposed containers, and role assignment propagation before approval.

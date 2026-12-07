@@ -29,6 +29,12 @@ After GitHub records a successful CI run, a repository admin can configure merge
 
 See [GitHub's branch protection instructions](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule).
 
+### Current laboratory limitation and production controls
+
+The repository is private and GitHub returned HTTP 403 for branch protection and repository rulesets with the current entitlement. The isolated failure demonstration confirmed that CI reports a failed check but GitHub still considers the pull request mergeable. The lab accepts this limitation. A maintainer must review the exact PR head and its successful CI result before merging into `develop` or `main`. Avoid direct pushes, force pushes, and branch deletion on both base branches.
+
+For production, keep the repository private and use a GitHub entitlement that supports protection for private repositories. Require pull requests, at least one reviewer independent of the author, the successful **Static checks and pytest** check, and up-to-date branches. Disable force pushes, deletion, and routine bypass. Protect changes to CI, deployment workflows, and Terraform with designated reviewers. Verify on a disposable PR that a failed check actually blocks merging. Separately verify the deployment environment's branch restrictions and independent approval support before granting production workflow federation.
+
 ## Implemented tests
 
 | Area | Coverage |
