@@ -28,4 +28,5 @@ Establish a Dev, Test, and Prod delivery workflow using Git, VS Code, Codex, Dat
 - [Current architecture](docs/current-architecture.md)
 - [Existing assets](docs/existing-assets.md)
 - [Deployment strategy](docs/deployment-strategy.md)
+- [Testing strategy](docs/testing-strategy.md)
 - [Engineering guidelines](AGENTS.md)

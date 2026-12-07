@@ -1,0 +1,11 @@
+pytest==9.2.0
+PyYAML==6.0.4
+pyspark==3.5.10
+
+# Transitive dependencies for Python 3.11 and later.
+colorama==0.4.6; sys_platform == "win32"
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+py4j==0.10.9.9
+Pygments==2.21.0
