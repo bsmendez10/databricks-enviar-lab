@@ -1,0 +1,108 @@
+# Pushes only exercise the credential-free DEV approval gate.
+name: Terraform DEV plan
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/terraform-dev-plan.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-dev-state
+  cancel-in-progress: false
+
+jobs:
+  verify-approval:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    name: Verify DEV environment approval without credentials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: dev
+    permissions: {}
+    steps:
+      - name: Confirm the job started after approval
+        run: echo 'DEV approval gate passed. This job has no cloud authentication.'
+
+  plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && vars.ENABLE_TERRAFORM_DEV_PLAN == 'true'
+    name: Read and plan DEV infrastructure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      TF_IN_AUTOMATION: 'true'
+      TF_INPUT: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: '1.17.1'
+          terraform_wrapper: false
+
+      - name: Plan against DEV state and publish action counts
+        shell: bash
+        env:
+          ARM_USE_OIDC: 'true'
+          ARM_USE_CLI: 'false'
+          ARM_CLIENT_ID: ${{ vars.AZURE_DEV_PLAN_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          DATABRICKS_AUTH_TYPE: github-oidc
+          DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_DEV_PLAN_CLIENT_ID }}
+          DEV_STATE_ACCOUNT: ${{ vars.TF_DEV_STATE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          : "${ARM_CLIENT_ID:?Missing DEV Azure plan identity}"
+          : "${ARM_TENANT_ID:?Missing Azure tenant}"
+          : "${ARM_SUBSCRIPTION_ID:?Missing Azure subscription}"
+          : "${DATABRICKS_CLIENT_ID:?Missing DEV Databricks plan identity}"
+          : "${DEV_STATE_ACCOUNT:?Missing DEV state storage account}"
+          umask 077
+          scratch="$(mktemp -d "${RUNNER_TEMP}/terraform-dev.XXXXXX")"
+          trap 'rm -f -- "$scratch/init.log" "$scratch/plan.log" "$scratch/show.log" "$scratch/dev.tfplan"; rmdir -- "$scratch"' EXIT
+          cp github-actions/dev-backend.tf.example backend.dev.tf
+
+          if ! terraform init -input=false -lockfile=readonly \
+            -backend-config="storage_account_name=$DEV_STATE_ACCOUNT" \
+            >"$scratch/init.log" 2>&1; then
+            echo "::error::DEV Terraform initialization failed. Check OIDC and state access through the approved troubleshooting process."
+            exit 1
+          fi
+
+          plan_exit=0
+          terraform plan -input=false -lock-timeout=2m -detailed-exitcode \
+            -var-file=environments/dev.tfvars.example -out="$scratch/dev.tfplan" \
+            >"$scratch/plan.log" 2>&1 || plan_exit=$?
+          if [[ "$plan_exit" != 0 && "$plan_exit" != 2 ]]; then
+            echo "::error::DEV Terraform plan failed. Raw diagnostics were withheld."
+            exit 1
+          fi
+
+          terraform show -json "$scratch/dev.tfplan" 2>"$scratch/show.log" |
+            jq -er '
+              [.resource_changes[]? | select(.mode == "managed") | .change.actions] as $actions
+              | [
+                  "Creates: \($actions | map(select(. == ["create"])) | length)",
+                  "Updates: \($actions | map(select(. == ["update"])) | length)",
+                  "Deletes or replaces: \($actions | map(select(index("delete"))) | length)"
+                ][]
+            ' | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if ! terraform show -json "$scratch/dev.tfplan" 2>>"$scratch/show.log" |
+            jq -e 'all(.resource_changes[]? | select(.mode == "managed"); .change.actions == ["create"] or .change.actions == ["no-op"])' >/dev/null; then
+            echo "::error::The initial DEV plan must contain only creates and no-ops."
+            exit 1
+          fi

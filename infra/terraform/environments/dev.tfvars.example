@@ -1,0 +1,6 @@
+environment          = "dev"
+resource_group_name  = "rg-enviar-data-lab"
+storage_account_name = "stenviardatalab26"
+storage_region       = "eastus"
+workspace_host       = "https://adb-7405615247755602.2.azuredatabricks.net"
+metastore_id         = "26475021-207e-4739-80cf-0cb215964b10"
