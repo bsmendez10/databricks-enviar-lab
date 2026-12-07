@@ -1,0 +1,44 @@
+name: Terraform validation
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Terraform format, validate and mocked tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      TF_IN_AUTOMATION: 'true'
+      TF_INPUT: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '1.17.1'
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: |
+          terraform fmt -check -recursive
+          terraform fmt -check - < environments/dev.tfvars.example
+
+      - name: Initialize pinned providers without a backend
+        run: terraform init -backend=false -lockfile=readonly -input=false
+
+      - name: Validate provider schemas and configuration
+        run: terraform validate -no-color
+
+      - name: Run mocked DEV plan tests
+        run: terraform test -no-color

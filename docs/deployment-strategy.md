@@ -2,6 +2,8 @@
 
 The bundle defines three logical targets in the existing `dbw-enviar-data-lab` workspace. The target configuration exists locally. Provisioning, access controls, and job adoption are pending approval and discovery.
 
+The [infrastructure provisioning proposal](infrastructure-provisioning-plan.md) describes the planned storage boundaries, identities, and permissions. Its proposed storage URIs require a later bundle configuration change after approval.
+
 ## Bundle targets
 
 | Target | Catalog | Job name | Bronze path suffix | Workspace root suffix |
