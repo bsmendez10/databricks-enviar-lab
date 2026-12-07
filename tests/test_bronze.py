@@ -31,7 +31,7 @@ def bronze(run_notebook_cell):
 
 
 def test_valid_snapshot_publishes_row_count(bronze):
-    bronze(COLUMNS, 2).set.assert_called_once_with(key="bronze_row_count", value=3)
+    bronze(COLUMNS, 2).set.assert_called_once_with(key="bronze_row_count", value=2)
 
 
 @pytest.mark.parametrize("missing", COLUMNS)
