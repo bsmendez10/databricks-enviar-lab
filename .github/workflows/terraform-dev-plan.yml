@@ -1,8 +1,11 @@
-# Activation requires separate approval. GitHub does not load this template here.
+# Pushes only exercise the credential-free DEV approval gate.
 name: Terraform DEV plan
 
 on:
   workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/terraform-dev-plan.yml]
 
 permissions:
   contents: read
@@ -12,12 +15,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-approval:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    name: Verify DEV environment approval without credentials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: dev
+    permissions: {}
+    steps:
+      - name: Confirm the job started after approval
+        run: echo 'DEV approval gate passed. This job has no cloud authentication.'
+
   plan:
-    if: github.ref == 'refs/heads/main' && vars.ENABLE_TERRAFORM_DEV_PLAN == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && vars.ENABLE_TERRAFORM_DEV_PLAN == 'true'
     name: Read and plan DEV infrastructure
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    environment: terraform-dev-plan
+    environment: dev
     permissions:
       contents: read
       id-token: write
