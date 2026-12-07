@@ -1,0 +1,28 @@
+bundle:
+  name: enviar-medallion
+
+include:
+  - resources/*.yml
+
+workspace:
+  host: https://adb-7405615247755602.2.azuredatabricks.net
+  root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+
+variables:
+  catalog_name:
+    description: Unity Catalog catalog for the target.
+    default: enviar_lab_${bundle.target}
+  environment:
+    description: Logical environment passed to the notebooks.
+    default: ${bundle.target}
+  bronze_path:
+    description: Target-specific ADLS Gen2 vehicle snapshot path.
+    default: abfss://bronze@stenviardatalab26.dfs.core.windows.net/environments/${bundle.target}/vehicles/
+  job_name:
+    description: Display name of the job in the shared workspace.
+    default: job_enviar_medallion_${bundle.target}
+
+targets:
+  dev: {}
+  test: {}
+  prod: {}

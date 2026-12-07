@@ -1,0 +1,122 @@
+resources:
+  jobs:
+    job_enviar_medallion:
+      name: ${var.job_name}
+      tasks:
+        - task_key: task_bronze_validation
+          disable_auto_optimization: true
+          disabled: false
+          email_notifications: {}
+          environment_key: Default
+          max_retries: 0
+          min_retry_interval_millis: 900000
+          notebook_task:
+            base_parameters:
+              bronze_path: ${var.bronze_path}
+            notebook_path: ../src/nb_prod_bronze_vehicles.ipynb
+            source: WORKSPACE
+          retry_on_timeout: false
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+          webhook_notifications: {}
+        - task_key: task_silver_transformation
+          depends_on:
+            - task_key: task_bronze_validation
+          disable_auto_optimization: true
+          disabled: false
+          email_notifications: {}
+          environment_key: Default
+          health:
+            rules:
+              - metric: RUN_DURATION_SECONDS
+                op: GREATER_THAN
+                value: 120
+          max_retries: 2
+          min_retry_interval_millis: 30000
+          notebook_task:
+            base_parameters:
+              bronze_row_count: '{{tasks.task_bronze_validation.values.bronze_row_count}}'
+            notebook_path: ../src/nb_prod_silver_vehicles.ipynb
+            source: WORKSPACE
+          retry_on_timeout: false
+          run_if: ALL_SUCCESS
+          timeout_seconds: 300
+          webhook_notifications: {}
+        - task_key: task_check_silver_records
+          depends_on:
+            - task_key: task_silver_transformation
+          condition_task:
+            left: '{{tasks.task_silver_transformation.values.silver_row_count}}'
+            op: GREATER_THAN
+            right: "0"
+          disabled: false
+          email_notifications: {}
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+          webhook_notifications: {}
+        - task_key: task_gold_dimension
+          depends_on:
+            - outcome: "true"
+              task_key: task_check_silver_records
+          disable_auto_optimization: true
+          disabled: false
+          email_notifications: {}
+          environment_key: Default
+          max_retries: 0
+          min_retry_interval_millis: 900000
+          notebook_task:
+            base_parameters:
+              rejected_count: '{{tasks.task_silver_transformation.values.rejected_count}}'
+              silver_row_count: '{{tasks.task_silver_transformation.values.silver_row_count}}'
+            notebook_path: ../src/nb_prod_gold_vehicles.ipynb
+            source: WORKSPACE
+          retry_on_timeout: false
+          run_if: ALL_SUCCESS
+          timeout_seconds: 0
+          webhook_notifications: {}
+        - task_key: task_silver_error_handler
+          depends_on:
+            - task_key: task_silver_transformation
+          disabled: false
+          email_notifications: {}
+          notebook_task:
+            base_parameters:
+              failed_task: task_silver_transformation
+            notebook_path: ../src/nb_prod_error_handler.ipynb
+            source: WORKSPACE
+          run_if: AT_LEAST_ONE_FAILED
+          timeout_seconds: 0
+          webhook_notifications: {}
+      parameters:
+        - name: catalog_name
+          default: ${var.catalog_name}
+        - name: environment
+          default: ${var.environment}
+        - name: job_id
+          default: '{{job.id}}'
+        - name: job_run_id
+          default: '{{job.run_id}}'
+        - name: execution_date
+          default: '{{job.start_time.iso_date}}'
+      email_notifications:
+        no_alert_for_skipped_runs: false
+      environments:
+        - environment_key: Default
+          spec:
+            environment_version: "6"
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      queue:
+        enabled: true
+      timeout_seconds: 0
+      triggers:
+        - pause_status: PAUSED
+          schedule:
+            quartz_cron_expression: 0 0 2 * * ?
+            timezone_id: America/Bogota
+        - file_arrival:
+            min_time_between_triggers_seconds: 300
+            url: ${var.bronze_path}
+            wait_after_last_change_seconds: 60
+          pause_status: PAUSED
+      webhook_notifications: {}

@@ -20,7 +20,7 @@ Data flows from Bronze to Silver to Gold. The `mart_logistics` schema exposes a 
 
 ## DevOps objective
 
-Establish a Dev, Test, and Prod delivery workflow using Git, VS Code, Codex, Databricks CLI, Declarative Automation Bundles, Terraform, automated testing, and GitHub Actions. Environment topology, identity assignments, and promotion controls are pending discovery.
+Establish a Dev, Test, and Prod delivery workflow using Git, VS Code, Codex, Databricks CLI, Declarative Automation Bundles, Terraform, automated testing, and GitHub Actions. The local bundle defines three logical targets in the same workspace. Infrastructure provisioning, identity assignments, and promotion controls remain pending.
 
 ## Documentation
 
