@@ -56,13 +56,13 @@ jobs:
         env:
           ARM_USE_OIDC: 'true'
           ARM_USE_CLI: 'false'
-          ARM_CLIENT_ID: ${{ vars.AZURE_DEV_PLAN_CLIENT_ID }}
-          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          ARM_CLIENT_ID: ${{ secrets.AZURE_DEV_PLAN_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           DATABRICKS_AUTH_TYPE: github-oidc
-          DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_DEV_PLAN_CLIENT_ID }}
-          DEV_STATE_ACCOUNT: ${{ vars.TF_DEV_STATE_ACCOUNT }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_PLAN_CLIENT_ID }}
+          DEV_STATE_ACCOUNT: ${{ secrets.TF_DEV_STATE_ACCOUNT }}
         run: |
           set -euo pipefail
           : "${ARM_CLIENT_ID:?Missing DEV Azure plan identity}"
@@ -75,10 +75,16 @@ jobs:
           trap 'rm -f -- "$scratch/init.log" "$scratch/plan.log" "$scratch/show.log" "$scratch/dev.tfplan"; rmdir -- "$scratch"' EXIT
           cp github-actions/dev-backend.tf.example backend.dev.tf
 
+          report_codes() {
+            grep -Eo 'AADSTS[0-9]+|AuthorizationPermissionMismatch|AuthorizationFailed|AuthenticationFailed|InvalidAuthenticationToken|ContainerNotFound|PublicAccessNotPermitted|PERMISSION_DENIED|UNAUTHENTICATED' "$1" |
+              sort -u || true
+          }
+
           if ! terraform init -input=false -lockfile=readonly \
             -backend-config="storage_account_name=$DEV_STATE_ACCOUNT" \
             >"$scratch/init.log" 2>&1; then
             echo "::error::DEV Terraform initialization failed. Check OIDC and state access through the approved troubleshooting process."
+            report_codes "$scratch/init.log"
             exit 1
           fi
 
@@ -88,6 +94,7 @@ jobs:
             >"$scratch/plan.log" 2>&1 || plan_exit=$?
           if [[ "$plan_exit" != 0 && "$plan_exit" != 2 ]]; then
             echo "::error::DEV Terraform plan failed. Raw diagnostics were withheld."
+            report_codes "$scratch/plan.log"
             exit 1
           fi
 
